@@ -114,12 +114,13 @@ def verify_backup(backup_dir, manifest_path, algorithm=None):
             errors.append(f"CORRUPTED: {rel_path} (expected {expected_checksum[:16]}..., got {actual_checksum[:16]}...)")
             failed += 1
         else:
-            verified += 1
-
-        actual_size = file_path.stat().st_size
-        expected_size = info.get("size")
-        if expected_size is not None and actual_size != expected_size:
-            warnings.append(f"SIZE_MISMATCH: {rel_path} (expected {expected_size}, got {actual_size})")
+            actual_size = file_path.stat().st_size
+            expected_size = info.get("size")
+            if expected_size is not None and actual_size != expected_size:
+                errors.append(f"SIZE_MISMATCH: {rel_path} (expected {expected_size}, got {actual_size})")
+                failed += 1
+            else:
+                verified += 1
 
     for root, dirs, files in os.walk(str(backup_path)):
         for fname in files:
@@ -135,6 +136,7 @@ def verify_backup(backup_dir, manifest_path, algorithm=None):
         "failed": failed,
         "missing": len([e for e in errors if e.startswith("MISSING")]),
         "corrupted": len([e for e in errors if e.startswith("CORRUPTED")]),
+        "size_mismatches": len([e for e in errors if e.startswith("SIZE_MISMATCH")]),
         "extra_files": len([w for w in warnings if w.startswith("EXTRA_FILE")]),
     }
 
@@ -205,6 +207,7 @@ def print_report(verify_result, integrity_result):
     print(f"  Verified OK    : {summary.get('verified_ok', 0)}")
     print(f"  Missing        : {summary.get('missing', 0)}")
     print(f"  Corrupted      : {summary.get('corrupted', 0)}")
+    print(f"  Size mismatch  : {summary.get('size_mismatches', 0)}")
     print(f"  Extra files    : {summary.get('extra_files', 0)}")
 
     stats = integrity_result.get("stats", {})
